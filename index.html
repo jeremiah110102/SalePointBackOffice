@@ -41,7 +41,7 @@
           <h2 id="pageTitle">Dashboard</h2>
           <p id="todayText"></p>
         </div>
-        <div class="sync-status"><span></span> Local browser data</div>
+        <div class="sync-status"><span></span> Synced with Firebase</div>
       </header>
 
       <section class="content">
@@ -226,7 +226,7 @@
 
             <section class="panel">
               <h3>Data Management</h3>
-              <p>Data is stored in your browser using localStorage.</p>
+              <p>Data is stored in Firebase Firestore and synced in real time.</p>
               <div class="button-stack">
                 <button class="secondary-btn" id="loadSampleBtn">Load Sample Data</button>
                 <button class="danger-btn" id="resetDataBtn">Reset All Data</button>
@@ -247,12 +247,30 @@
       </div>
       <form id="productForm" class="form-grid">
         <input type="hidden" id="editCode" />
-        <label>Item Code<input id="itemCode" required /></label>
+        <label>Item Code (auto-generated)<input id="itemCode" readonly /></label>
+        <label>Barcode<input id="barcode" placeholder="Optional" /></label>
         <label>Product Name<input id="itemName" required /></label>
         <label>Category<input id="category" required /></label>
+        <label>Cost<input id="cost" type="number" min="0" step="0.01" value="0" /></label>
         <label>Selling Price<input id="sellingPrice" type="number" min="0" step="0.01" required /></label>
+        <label>Sold By
+          <select id="soldBy">
+            <option value="Each">Each</option>
+            <option value="Weight">Weight</option>
+            <option value="Volume">Volume</option>
+          </select>
+        </label>
+        <label class="checkbox-label"><input id="trackStock" type="checkbox" checked /> Track stock for this item</label>
         <label>Current Stock<input id="currentStock" type="number" min="0" required /></label>
         <label>Low Stock Alert<input id="lowStockAlert" type="number" min="0" required /></label>
+        <label>Item Color<input id="itemColor" type="color" value="#e8871e" /></label>
+        <label>Item Shape
+          <select id="itemShape">
+            <option value="Square">Square</option>
+            <option value="Circle">Circle</option>
+            <option value="Triangle">Triangle</option>
+          </select>
+        </label>
         <div class="modal-actions">
           <button type="button" class="secondary-btn" id="cancelModalBtn">Cancel</button>
           <button class="primary-btn" type="submit">Save Product</button>
@@ -315,6 +333,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

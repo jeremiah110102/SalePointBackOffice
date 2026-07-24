@@ -1,10 +1,33 @@
+/* ---------- Firebase ---------- */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, getDocs, setDoc, deleteDoc, updateDoc,
+  onSnapshot, writeBatch, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAyBrO2bU5I2vVuupu70kk5jI-4BMgIlEo",
+  authDomain: "salepoint-47bd4.firebaseapp.com",
+  projectId: "salepoint-47bd4",
+  storageBucket: "salepoint-47bd4.firebasestorage.app",
+  messagingSenderId: "380860833154",
+  appId: "1:380860833154:web:7402705ba8ae8cd79f439b"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const db = getFirestore(fbApp);
+
+const productsCol = collection(db, 'items');
+const salesCol = collection(db, 'transactions');
+const settingsDocRef = doc(db, 'settings', 'store');
+
 /* ---------- Sample data ---------- */
 const sampleProducts = [
-  { itemCode: 'ITEM-1001', itemName: 'Bottled Water', category: 'Beverages', sellingPrice: 25, currentStock: 30, lowStockAlert: 10 },
-  { itemCode: 'ITEM-1002', itemName: 'Cotton', category: 'Supplies', sellingPrice: 60, currentStock: 7, lowStockAlert: 10 },
-  { itemCode: 'ITEM-1003', itemName: 'Sample Product', category: 'General', sellingPrice: 55, currentStock: 0, lowStockAlert: 5 },
-  { itemCode: 'ITEM-1004', itemName: 'Instant Coffee 3-in-1', category: 'Beverages', sellingPrice: 12, currentStock: 84, lowStockAlert: 20 },
-  { itemCode: 'ITEM-1005', itemName: 'Facial Tissue', category: 'Supplies', sellingPrice: 45, currentStock: 18, lowStockAlert: 8 },
+  { itemCode: 'ITEM-1001', itemName: 'Bottled Water', category: 'Beverages', barcode: '1001', cost: 15, sellingPrice: 25, currentStock: 30, lowStockAlert: 10, soldBy: 'Each', trackStock: true, identifierType: 'Auto-generated', itemColor: 4283215696, itemShape: 'Circle' },
+  { itemCode: 'ITEM-1002', itemName: 'Cotton', category: 'Supplies', barcode: '1002', cost: 40, sellingPrice: 60, currentStock: 7, lowStockAlert: 10, soldBy: 'Each', trackStock: true, identifierType: 'Auto-generated', itemColor: 4294967295, itemShape: 'Square' },
+  { itemCode: 'ITEM-1003', itemName: 'Sample Product', category: 'General', barcode: '1003', cost: 35, sellingPrice: 55, currentStock: 0, lowStockAlert: 5, soldBy: 'Each', trackStock: true, identifierType: 'Auto-generated', itemColor: 4280391411, itemShape: 'Square' },
+  { itemCode: 'ITEM-1004', itemName: 'Instant Coffee 3-in-1', category: 'Beverages', barcode: '1004', cost: 8, sellingPrice: 12, currentStock: 84, lowStockAlert: 20, soldBy: 'Each', trackStock: true, identifierType: 'Auto-generated', itemColor: 4287349578, itemShape: 'Circle' },
+  { itemCode: 'ITEM-1005', itemName: 'Facial Tissue', category: 'Supplies', barcode: '1005', cost: 30, sellingPrice: 45, currentStock: 18, lowStockAlert: 8, soldBy: 'Each', trackStock: true, identifierType: 'Auto-generated', itemColor: 4294967295, itemShape: 'Square' },
 ];
 
 function daysAgoIso(n, h, m) {
@@ -37,24 +60,41 @@ function withTotals(sale, i) {
 const sampleSales = rawSampleSales.map(withTotals);
 
 /* ---------- State ---------- */
-let products = JSON.parse(localStorage.getItem('sp_products')) || structuredClone(sampleProducts);
-let sales = JSON.parse(localStorage.getItem('sp_sales')) || structuredClone(sampleSales);
+let products = [];
+let sales = [];
 let cart = []; // { itemCode, itemName, qty, price, maxStock }
+let storeSettings = {};
 
 const $ = id => document.getElementById(id);
 const money = v => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(Number(v || 0));
 const date = v => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
 const shortDay = v => new Intl.DateTimeFormat('en-PH', { weekday: 'short', day: 'numeric' }).format(new Date(v));
 
-function save() {
-  localStorage.setItem('sp_products', JSON.stringify(products));
-  localStorage.setItem('sp_sales', JSON.stringify(sales));
-}
-
 function status(p) {
+  if (p.trackStock === false) return ['Not tracked', 'success'];
   if (+p.currentStock <= 0) return ['Out of stock', 'danger'];
   if (+p.currentStock <= +p.lowStockAlert) return ['Low stock', 'warning'];
   return ['Available', 'success'];
+}
+
+// Colors are stored as Android-style ARGB int64 values (e.g. 4280391411), matching the mobile app's schema.
+function hexToColorInt(hex) {
+  const clean = (hex || '#ffffff').replace('#', '');
+  const r = parseInt(clean.substr(0, 2), 16) || 0;
+  const g = parseInt(clean.substr(2, 2), 16) || 0;
+  const b = parseInt(clean.substr(4, 2), 16) || 0;
+  return ((0xff << 24) | (r << 16) | (g << 8) | b) >>> 0;
+}
+function colorIntToHex(v) {
+  const n = Number(v) >>> 0;
+  const r = (n >> 16) & 0xff, g = (n >> 8) & 0xff, b = n & 0xff;
+  return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function genItemCode() { return `ITEM-${Date.now()}`; }
+function swatch(p) {
+  const hex = colorIntToHex(p.itemColor || 4294967295);
+  const radius = p.itemShape === 'Circle' ? '50%' : (p.itemShape === 'Square' ? '4px' : '2px');
+  return `<span class="item-swatch" style="background:${hex};border-radius:${radius}" title="${p.itemShape || ''}"></span>`;
 }
 
 function toast(m) {
@@ -184,7 +224,7 @@ function renderCharts() {
 /* ---------- Page renderers ---------- */
 function dashboard() {
   const total = sales.reduce((a, b) => a + (+b.totalAmount), 0);
-  const low = products.filter(p => +p.currentStock <= +p.lowStockAlert);
+  const low = products.filter(p => p.trackStock !== false && +p.currentStock <= +p.lowStockAlert);
   $('totalSales').textContent = money(total);
   $('totalProducts').textContent = products.length;
   $('lowStockCount').textContent = low.length;
@@ -198,8 +238,8 @@ function dashboard() {
 
 function renderDashProducts() {
   const q = ($('dashProductSearch').value || '').toLowerCase();
-  const rows = products.filter(p => p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q));
-  $('dashProductsTable').innerHTML = rows.map(p => `<tr><td>${p.itemCode}</td><td><b>${p.itemName}</b></td><td>${p.category}</td><td>${money(p.sellingPrice)}</td><td>${p.currentStock}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td></tr>`).join('') || '<tr><td colspan="6">No products found.</td></tr>';
+  const rows = products.filter(p => p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q));
+  $('dashProductsTable').innerHTML = rows.map(p => `<tr><td>${p.itemCode}</td><td>${swatch(p)}<b>${p.itemName}</b></td><td>${p.category}</td><td>${money(p.sellingPrice)}</td><td>${p.trackStock === false ? '—' : p.currentStock}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td></tr>`).join('') || '<tr><td colspan="6">No products found.</td></tr>';
 }
 
 function categories() {
@@ -211,22 +251,22 @@ function categories() {
 function renderProducts() {
   categories();
   const q = $('productSearch').value.toLowerCase(), cat = $('categoryFilter').value;
-  const rows = products.filter(p => (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q)) && (cat === 'all' || p.category === cat));
+  const rows = products.filter(p => (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q)) && (cat === 'all' || p.category === cat));
   const filtersActive = q.length > 0 || cat !== 'all';
   $('productCountNote').textContent = filtersActive
     ? `Showing ${rows.length} of ${products.length} products — filters are active.`
     : `Showing all ${products.length} products.`;
   $('productCountNote').classList.toggle('filter-active', filtersActive);
-  $('productsTable').innerHTML = rows.map(p => `<tr><td>${p.itemCode}</td><td><b>${p.itemName}</b></td><td>${p.category}</td><td>${money(p.sellingPrice)}</td><td>${p.currentStock}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td><td><button class="action-btn" onclick="editProduct('${p.itemCode}')">Edit</button><button class="action-btn delete" onclick="deleteProduct('${p.itemCode}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="7">No products found.</td></tr>';
+  $('productsTable').innerHTML = rows.map(p => `<tr><td>${p.itemCode}${p.barcode ? `<br><small>Barcode: ${p.barcode}</small>` : ''}</td><td>${swatch(p)}<b>${p.itemName}</b></td><td>${p.category}</td><td>${money(p.sellingPrice)}</td><td>${p.trackStock === false ? '—' : p.currentStock}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td><td><button class="action-btn" onclick="editProduct('${p.itemCode}')">Edit</button><button class="action-btn delete" onclick="deleteProduct('${p.itemCode}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="7">No products found.</td></tr>';
 }
 
 function renderInventory() {
   const q = $('inventorySearch').value.toLowerCase(), f = $('stockFilter').value;
   const rows = products.filter(p => {
     const s = status(p)[0];
-    return (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q)) && (f === 'all' || (f === 'low' && s === 'Low stock') || (f === 'out' && s === 'Out of stock') || (f === 'available' && s === 'Available'));
+    return (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q)) && (f === 'all' || (f === 'low' && s === 'Low stock') || (f === 'out' && s === 'Out of stock') || (f === 'available' && s === 'Available'));
   });
-  $('inventoryTable').innerHTML = rows.map(p => `<tr><td><b>${p.itemName}</b><br><small>${p.itemCode}</small></td><td>${p.currentStock}</td><td>${p.lowStockAlert}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td><td><div class="adjust-box"><input type="number" min="1" value="1" id="adj-${p.itemCode}"><button class="action-btn" onclick="adjust('${p.itemCode}',1)">+</button><button class="action-btn delete" onclick="adjust('${p.itemCode}',-1)">−</button></div></td></tr>`).join('') || '<tr><td colspan="5">No inventory found.</td></tr>';
+  $('inventoryTable').innerHTML = rows.map(p => `<tr><td>${swatch(p)}<b>${p.itemName}</b><br><small>${p.itemCode}</small></td><td>${p.trackStock === false ? 'Not tracked' : p.currentStock}</td><td>${p.trackStock === false ? '—' : p.lowStockAlert}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td><td>${p.trackStock === false ? '<span class="muted">Stock not tracked</span>' : `<div class="adjust-box"><input type="number" min="1" value="1" id="adj-${p.itemCode}"><button class="action-btn" onclick="adjust('${p.itemCode}',1)">+</button><button class="action-btn delete" onclick="adjust('${p.itemCode}',-1)">−</button></div>`}</td></tr>`).join('') || '<tr><td colspan="5">No inventory found.</td></tr>';
 }
 
 function renderSales() {
@@ -252,38 +292,67 @@ function render() {
 function openModal(p) {
   $('productModal').classList.remove('hidden');
   $('productForm').reset();
-  $('itemCode').disabled = false;
+  $('trackStock').checked = true;
+  $('currentStock').disabled = false;
+  $('lowStockAlert').disabled = false;
   if (p) {
     $('modalTitle').textContent = 'Edit Product';
     $('editCode').value = p.itemCode;
     $('itemCode').value = p.itemCode;
-    $('itemCode').disabled = true;
+    $('barcode').value = p.barcode || '';
     $('itemName').value = p.itemName;
     $('category').value = p.category;
+    $('cost').value = p.cost ?? 0;
     $('sellingPrice').value = p.sellingPrice;
     $('currentStock').value = p.currentStock;
     $('lowStockAlert').value = p.lowStockAlert;
+    $('soldBy').value = p.soldBy || 'Each';
+    $('trackStock').checked = p.trackStock !== false;
+    $('itemColor').value = colorIntToHex(p.itemColor || 4294967295);
+    $('itemShape').value = p.itemShape || 'Square';
   } else {
     $('modalTitle').textContent = 'Add Product';
     $('editCode').value = '';
+    $('itemCode').value = genItemCode();
+    $('itemColor').value = '#e8871e';
+    $('itemShape').value = 'Square';
+    $('soldBy').value = 'Each';
   }
+  toggleStockFields();
+}
+function toggleStockFields() {
+  const on = $('trackStock').checked;
+  $('currentStock').disabled = !on;
+  $('lowStockAlert').disabled = !on;
 }
 function closeModal() {
   $('productModal').classList.add('hidden');
   $('productForm').reset();
-  $('itemCode').disabled = false;
 }
 window.editProduct = code => openModal(products.find(p => p.itemCode === code));
-window.deleteProduct = code => {
-  if (confirm('Delete this product?')) {
-    products = products.filter(p => p.itemCode !== code);
-    save(); render(); toast('Product deleted');
+
+window.deleteProduct = async code => {
+  if (!confirm('Delete this product?')) return;
+  try {
+    await deleteDoc(doc(db, 'products', code));
+    toast('Product deleted');
+  } catch (e) {
+    console.error(e);
+    toast('Failed to delete product');
   }
 };
-window.adjust = (code, d) => {
-  const p = products.find(x => x.itemCode === code), n = Math.max(1, +$(`adj-${code}`).value || 1);
-  p.currentStock = Math.max(0, +p.currentStock + n * d);
-  save(); render(); toast('Stock updated');
+
+window.adjust = async (code, d) => {
+  const p = products.find(x => x.itemCode === code);
+  const n = Math.max(1, +$(`adj-${code}`).value || 1);
+  const newStock = Math.max(0, +p.currentStock + n * d);
+  try {
+    await updateDoc(doc(db, 'products', code), { currentStock: newStock });
+    toast('Stock updated');
+  } catch (e) {
+    console.error(e);
+    toast('Failed to update stock');
+  }
 };
 
 /* ---------- New Sale flow ---------- */
@@ -298,17 +367,18 @@ function closeSaleModal() { $('saleModal').classList.add('hidden'); }
 
 function renderPickList() {
   const q = $('salePickSearch').value.toLowerCase();
-  const rows = products.filter(p => +p.currentStock > 0 && (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q)));
-  $('salePickList').innerHTML = rows.map(p => `<div class="pick-row"><div><b>${p.itemName}</b><br><small>${p.itemCode} · ${money(p.sellingPrice)} · ${p.currentStock} in stock</small></div><button class="action-btn" onclick="addToCart('${p.itemCode}')">Add</button></div>`).join('') || '<p class="empty-note">No products match.</p>';
+  const rows = products.filter(p => (p.trackStock === false || +p.currentStock > 0) && (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q)));
+  $('salePickList').innerHTML = rows.map(p => `<div class="pick-row"><div>${swatch(p)}<b>${p.itemName}</b><br><small>${p.itemCode} · ${money(p.sellingPrice)} · ${p.trackStock === false ? 'not tracked' : p.currentStock + ' in stock'}</small></div><button class="action-btn" onclick="addToCart('${p.itemCode}')">Add</button></div>`).join('') || '<p class="empty-note">No products match.</p>';
 }
 
 window.addToCart = code => {
   const p = products.find(x => x.itemCode === code);
   const existing = cart.find(c => c.itemCode === code);
   const inCart = existing ? existing.qty : 0;
-  if (inCart + 1 > +p.currentStock) return toast('Not enough stock');
+  const maxStock = p.trackStock === false ? Infinity : +p.currentStock;
+  if (inCart + 1 > maxStock) return toast('Not enough stock');
   if (existing) existing.qty += 1;
-  else cart.push({ itemCode: p.itemCode, itemName: p.itemName, qty: 1, price: p.sellingPrice, maxStock: +p.currentStock });
+  else cart.push({ itemCode: p.itemCode, itemName: p.itemName, qty: 1, price: p.sellingPrice, maxStock, trackStock: p.trackStock !== false });
   renderCart();
 };
 window.cartQty = (code, delta) => {
@@ -333,38 +403,43 @@ function renderCart() {
   $('cartTotal').textContent = money(total);
 }
 
-function completeSale() {
+async function completeSale() {
   if (!cart.length) return toast('Add at least one item');
-  cart.forEach(c => {
-    const p = products.find(x => x.itemCode === c.itemCode);
-    p.currentStock = Math.max(0, +p.currentStock - c.qty);
-  });
-  const items = cart.map(c => ({ itemCode: c.itemCode, itemName: c.itemName, qty: c.qty, price: c.price }));
-  const totalQuantity = items.reduce((a, b) => a + b.qty, 0);
-  const totalAmount = items.reduce((a, b) => a + b.qty * b.price, 0);
-  const now = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  const transactionNumber = `TRX-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const sale = { transactionNumber, createdAt: now.toISOString(), paymentMethod: $('salePaymentMethod').value, items, totalQuantity, totalAmount };
-  sales.push(sale);
-  save();
-  closeSaleModal();
-  render();
-  toast('Sale completed');
-  viewReceipt(transactionNumber);
+  try {
+    const batch = writeBatch(db);
+    cart.forEach(c => {
+      if (!c.trackStock) return;
+      const p = products.find(x => x.itemCode === c.itemCode);
+      const newStock = Math.max(0, +p.currentStock - c.qty);
+      batch.update(doc(db, 'products', c.itemCode), { currentStock: newStock });
+    });
+    const items = cart.map(c => ({ itemCode: c.itemCode, itemName: c.itemName, qty: c.qty, price: c.price }));
+    const totalQuantity = items.reduce((a, b) => a + b.qty, 0);
+    const totalAmount = items.reduce((a, b) => a + b.qty * b.price, 0);
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const transactionNumber = `TRX-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const sale = { transactionNumber, createdAt: now.toISOString(), paymentMethod: $('salePaymentMethod').value, items, totalQuantity, totalAmount };
+    batch.set(doc(db, 'sales', transactionNumber), sale);
+    await batch.commit();
+    closeSaleModal();
+    toast('Sale completed');
+    renderReceipt(sale);
+    $('receiptModal').classList.remove('hidden');
+  } catch (e) {
+    console.error(e);
+    toast('Failed to complete sale');
+  }
 }
 
 /* ---------- Receipt ---------- */
-window.viewReceipt = transactionNumber => {
-  const s = sales.find(x => x.transactionNumber === transactionNumber);
-  if (!s) return;
-  const settings = JSON.parse(localStorage.getItem('sp_settings') || 'null') || { name: $('storeName').value, address: $('storeAddress').value, phone: $('storePhone').value };
+function renderReceipt(s) {
   const itemsHtml = (s.items || []).map(it => `<tr><td>${it.itemName}</td><td>${it.qty}</td><td>${money(it.price)}</td><td>${money(it.qty * it.price)}</td></tr>`).join('');
   $('receiptContent').innerHTML = `
     <div class="receipt-header">
-      <h4>${settings.name || 'SalePoint Store'}</h4>
-      <p>${settings.address || ''}</p>
-      <p>${settings.phone || ''}</p>
+      <h4>${storeSettings.name || 'SalePoint Store'}</h4>
+      <p>${storeSettings.address || ''}</p>
+      <p>${storeSettings.phone || ''}</p>
     </div>
     <div class="receipt-meta">
       <div><span>Receipt No.</span><b>${s.transactionNumber}</b></div>
@@ -377,6 +452,11 @@ window.viewReceipt = transactionNumber => {
     </table>
     <div class="receipt-total"><span>Total</span><b>${money(s.totalAmount)}</b></div>
     <p class="receipt-thanks">Thank you for your purchase!</p>`;
+}
+window.viewReceipt = transactionNumber => {
+  const s = sales.find(x => x.transactionNumber === transactionNumber);
+  if (!s) return;
+  renderReceipt(s);
   $('receiptModal').classList.remove('hidden');
 };
 function closeReceiptModal() { $('receiptModal').classList.add('hidden'); }
@@ -397,29 +477,86 @@ $('closeModalBtn').onclick = closeModal;
 $('cancelModalBtn').onclick = closeModal;
 $('clearProductFiltersBtn').onclick = () => { $('productSearch').value = ''; $('categoryFilter').value = 'all'; render(); };
 
-$('productForm').onsubmit = e => {
+$('trackStock').onchange = toggleStockFields;
+
+$('productForm').onsubmit = async e => {
   e.preventDefault();
   const edit = $('editCode').value, code = $('itemCode').value.trim();
-  const p = { itemCode: code, itemName: $('itemName').value.trim(), category: $('category').value.trim(), sellingPrice: +$('sellingPrice').value, currentStock: +$('currentStock').value, lowStockAlert: +$('lowStockAlert').value };
-  if (!edit && products.some(x => x.itemCode === code)) return toast('Item code already exists');
-  if (edit) products[products.findIndex(x => x.itemCode === edit)] = p;
-  else products.push(p);
-  save(); closeModal(); render(); toast(edit ? 'Product updated' : 'Product added');
+  const trackStock = $('trackStock').checked;
+  const p = {
+    itemCode: code,
+    identifierType: 'Auto-generated',
+    barcode: $('barcode').value.trim(),
+    itemName: $('itemName').value.trim(),
+    category: $('category').value.trim(),
+    cost: +$('cost').value || 0,
+    sellingPrice: +$('sellingPrice').value,
+    currentStock: trackStock ? (+$('currentStock').value || 0) : 0,
+    lowStockAlert: trackStock ? (+$('lowStockAlert').value || 0) : 0,
+    soldBy: $('soldBy').value,
+    trackStock,
+    itemColor: hexToColorInt($('itemColor').value),
+    itemShape: $('itemShape').value,
+    updatedAt: serverTimestamp(),
+  };
+  if (!edit) p.createdAt = serverTimestamp();
+  try {
+    await setDoc(doc(db, 'products', code), p, { merge: true });
+    closeModal();
+    toast(edit ? 'Product updated' : 'Product added');
+  } catch (err) {
+    console.error(err);
+    toast('Failed to save product');
+  }
 };
 
 ['productSearch', 'inventorySearch', 'salesSearch', 'dashSalesSearch', 'dashProductSearch'].forEach(id => $(id).oninput = render);
 ['categoryFilter', 'stockFilter', 'paymentFilter', 'dashPaymentFilter', 'dashPeriodFilter'].forEach(id => $(id).onchange = render);
 
-$('exportInventoryBtn').onclick = () => csv('salepoint_inventory.csv', [['Code', 'Name', 'Category', 'Stock', 'Alert', 'Price'], ...products.map(p => [p.itemCode, p.itemName, p.category, p.currentStock, p.lowStockAlert, p.sellingPrice])]);
+$('exportInventoryBtn').onclick = () => csv('salepoint_inventory.csv', [['Code', 'Barcode', 'Name', 'Category', 'Cost', 'Price', 'Stock', 'Alert', 'Sold By', 'Track Stock'], ...products.map(p => [p.itemCode, p.barcode || '', p.itemName, p.category, p.cost ?? 0, p.sellingPrice, p.trackStock === false ? 'N/A' : p.currentStock, p.trackStock === false ? 'N/A' : p.lowStockAlert, p.soldBy || 'Each', p.trackStock !== false])]);
 $('exportSalesBtn').onclick = () => csv('salepoint_sales.csv', [['Receipt', 'Date', 'Payment', 'Items', 'Total'], ...sales.map(s => [s.transactionNumber, s.createdAt, s.paymentMethod, s.totalQuantity, s.totalAmount])]);
 
-$('storeForm').onsubmit = e => {
+$('storeForm').onsubmit = async e => {
   e.preventDefault();
-  localStorage.setItem('sp_settings', JSON.stringify({ name: $('storeName').value, address: $('storeAddress').value, phone: $('storePhone').value }));
-  toast('Settings saved');
+  try {
+    await setDoc(settingsDocRef, { name: $('storeName').value, address: $('storeAddress').value, phone: $('storePhone').value });
+    toast('Settings saved');
+  } catch (err) {
+    console.error(err);
+    toast('Failed to save settings');
+  }
 };
-$('loadSampleBtn').onclick = () => { products = structuredClone(sampleProducts); sales = structuredClone(sampleSales); save(); render(); toast('Sample data loaded'); };
-$('resetDataBtn').onclick = () => { if (confirm('Reset all data?')) { products = []; sales = []; save(); render(); toast('All data reset'); } };
+
+$('loadSampleBtn').onclick = async () => {
+  try {
+    const [prodSnap, salesSnap] = await Promise.all([getDocs(productsCol), getDocs(salesCol)]);
+    const batch = writeBatch(db);
+    prodSnap.forEach(d => batch.delete(d.ref));
+    salesSnap.forEach(d => batch.delete(d.ref));
+    sampleProducts.forEach(p => batch.set(doc(db, 'products', p.itemCode), p));
+    sampleSales.forEach(s => batch.set(doc(db, 'sales', s.transactionNumber), s));
+    await batch.commit();
+    toast('Sample data loaded');
+  } catch (e) {
+    console.error(e);
+    toast('Failed to load sample data');
+  }
+};
+
+$('resetDataBtn').onclick = async () => {
+  if (!confirm('Reset all data?')) return;
+  try {
+    const [prodSnap, salesSnap] = await Promise.all([getDocs(productsCol), getDocs(salesCol)]);
+    const batch = writeBatch(db);
+    prodSnap.forEach(d => batch.delete(d.ref));
+    salesSnap.forEach(d => batch.delete(d.ref));
+    await batch.commit();
+    toast('All data reset');
+  } catch (e) {
+    console.error(e);
+    toast('Failed to reset data');
+  }
+};
 
 $('newSaleBtn').onclick = openSaleModal;
 $('closeSaleModalBtn').onclick = closeSaleModal;
@@ -431,9 +568,27 @@ $('closeReceiptModalBtn').onclick = closeReceiptModal;
 $('closeReceiptBtn').onclick = closeReceiptModal;
 $('printReceiptBtn').onclick = () => window.print();
 
-const settings = JSON.parse(localStorage.getItem('sp_settings') || 'null');
-if (settings) { $('storeName').value = settings.name || ''; $('storeAddress').value = settings.address || ''; $('storePhone').value = settings.phone || ''; }
-
 $('todayText').textContent = new Intl.DateTimeFormat('en-PH', { dateStyle: 'full' }).format(new Date());
-save();
+
+/* ---------- Real-time Firestore listeners ---------- */
+onSnapshot(productsCol, snap => {
+  products = snap.docs.map(d => d.data());
+  render();
+}, err => { console.error(err); toast('Failed to sync products'); });
+
+onSnapshot(salesCol, snap => {
+  sales = snap.docs.map(d => d.data());
+  render();
+}, err => { console.error(err); toast('Failed to sync sales'); });
+
+onSnapshot(settingsDocRef, snap => {
+  const s = snap.data();
+  if (s) {
+    storeSettings = s;
+    $('storeName').value = s.name || '';
+    $('storeAddress').value = s.address || '';
+    $('storePhone').value = s.phone || '';
+  }
+}, err => console.error(err));
+
 render();
