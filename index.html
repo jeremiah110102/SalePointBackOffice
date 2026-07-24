@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SalePoint Back Office</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SP</div>
+        <div>
+          <h1>SALE POINT</h1>
+          <p>Back Office</p>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-page="dashboard"><span>▦</span>Dashboard</button>
+        <button class="nav-item" data-page="products"><span>▣</span>Products</button>
+        <button class="nav-item" data-page="inventory"><span>▤</span>Inventory</button>
+        <button class="nav-item" data-page="sales"><span>₱</span>Sales Reports</button>
+        <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <strong>SalePoint POS</strong>
+        <small>Version 1.0.0</small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-btn" id="menuBtn">☰</button>
+        <div>
+          <h2 id="pageTitle">Dashboard</h2>
+          <p id="todayText"></p>
+        </div>
+        <div class="sync-status"><span></span> Local browser data</div>
+      </header>
+
+      <section class="content">
+        <div class="page active" id="dashboardPage">
+          <div class="cards">
+            <article class="stat-card"><div><p>Total Sales</p><h3 id="totalSales">₱0.00</h3></div><b class="blue">₱</b></article>
+            <article class="stat-card"><div><p>Total Products</p><h3 id="totalProducts">0</h3></div><b class="orange">▣</b></article>
+            <article class="stat-card"><div><p>Low Stock</p><h3 id="lowStockCount">0</h3></div><b class="red">!</b></article>
+            <article class="stat-card"><div><p>Transactions</p><h3 id="transactionCount">0</h3></div><b class="green">✓</b></article>
+          </div>
+
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-header"><h3>Recent Transactions</h3><button class="link-btn" data-open="sales">View all</button></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Receipt</th><th>Date</th><th>Payment</th><th>Total</th></tr></thead>
+                  <tbody id="recentTransactions"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header"><h3>Low Stock Items</h3><button class="link-btn" data-open="inventory">Manage</button></div>
+              <div id="lowStockList" class="stock-list"></div>
+            </section>
+          </div>
+        </div>
+
+        <div class="page" id="productsPage">
+          <section class="panel">
+            <div class="panel-header responsive">
+              <div><h3>Products</h3><p>Manage your product catalog.</p></div>
+              <button class="primary-btn" id="addProductBtn">+ Add Product</button>
+            </div>
+
+            <div class="toolbar">
+              <input id="productSearch" placeholder="Search product..." />
+              <select id="categoryFilter"><option value="all">All categories</option></select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="productsTable"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="page" id="inventoryPage">
+          <section class="panel">
+            <div class="panel-header responsive">
+              <div><h3>Inventory</h3><p>Monitor and adjust stock.</p></div>
+              <button class="secondary-btn" id="exportInventoryBtn">Export CSV</button>
+            </div>
+
+            <div class="toolbar">
+              <input id="inventorySearch" placeholder="Search inventory..." />
+              <select id="stockFilter">
+                <option value="all">All stock</option>
+                <option value="low">Low stock</option>
+                <option value="out">Out of stock</option>
+                <option value="available">Available</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Product</th><th>Current Stock</th><th>Alert Level</th><th>Status</th><th>Adjust</th></tr></thead>
+                <tbody id="inventoryTable"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="page" id="salesPage">
+          <div class="cards three">
+            <article class="stat-card"><div><p>Total Sales</p><h3 id="salesTotal">₱0.00</h3></div><b class="blue">₱</b></article>
+            <article class="stat-card"><div><p>Cash Sales</p><h3 id="cashSales">₱0.00</h3></div><b class="green">C</b></article>
+            <article class="stat-card"><div><p>Digital Sales</p><h3 id="digitalSales">₱0.00</h3></div><b class="orange">D</b></article>
+          </div>
+
+          <section class="panel">
+            <div class="panel-header responsive">
+              <div><h3>Sales Transactions</h3><p>Review completed receipts.</p></div>
+              <button class="secondary-btn" id="exportSalesBtn">Export CSV</button>
+            </div>
+
+            <div class="toolbar">
+              <input id="salesSearch" placeholder="Search receipt..." />
+              <select id="paymentFilter">
+                <option value="all">All payments</option>
+                <option value="Cash">Cash</option>
+                <option value="GCash">GCash</option>
+                <option value="Card">Card</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Receipt</th><th>Date</th><th>Items</th><th>Payment</th><th>Total</th></tr></thead>
+                <tbody id="salesTable"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="page" id="settingsPage">
+          <div class="settings-grid">
+            <section class="panel">
+              <h3>Store Information</h3>
+              <form id="storeForm" class="form-grid">
+                <label>Store Name<input id="storeName" value="SalePoint Store" /></label>
+                <label>Address<input id="storeAddress" value="Bongabong, Oriental Mindoro" /></label>
+                <label>Contact Number<input id="storePhone" value="0912 345 6789" /></label>
+                <button class="primary-btn" type="submit">Save Settings</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <h3>Data Management</h3>
+              <p>Data is stored in your browser using localStorage.</p>
+              <div class="button-stack">
+                <button class="secondary-btn" id="loadSampleBtn">Load Sample Data</button>
+                <button class="danger-btn" id="resetDataBtn">Reset All Data</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal hidden" id="productModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Product</h3>
+        <button id="closeModalBtn">×</button>
+      </div>
+      <form id="productForm" class="form-grid">
+        <input type="hidden" id="editCode" />
+        <label>Item Code<input id="itemCode" required /></label>
+        <label>Product Name<input id="itemName" required /></label>
+        <label>Category<input id="category" required /></label>
+        <label>Selling Price<input id="sellingPrice" type="number" min="0" step="0.01" required /></label>
+        <label>Current Stock<input id="currentStock" type="number" min="0" required /></label>
+        <label>Low Stock Alert<input id="lowStockAlert" type="number" min="0" required /></label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" id="cancelModalBtn">Cancel</button>
+          <button class="primary-btn" type="submit">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
