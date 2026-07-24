@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SalePoint Back Office</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -27,7 +30,7 @@
 
       <div class="sidebar-footer">
         <strong>SalePoint POS</strong>
-        <small>Version 1.0.0</small>
+        <small>Version 1.1.0</small>
       </div>
     </aside>
 
@@ -55,7 +58,7 @@
               <div class="panel-header"><h3>Recent Transactions</h3><button class="link-btn" data-open="sales">View all</button></div>
               <div class="table-wrap">
                 <table>
-                  <thead><tr><th>Receipt</th><th>Date</th><th>Payment</th><th>Total</th></tr></thead>
+                  <thead><tr><th>Receipt</th><th>Date</th><th>Payment</th><th>Total</th><th></th></tr></thead>
                   <tbody id="recentTransactions"></tbody>
                 </table>
               </div>
@@ -64,6 +67,18 @@
             <section class="panel">
               <div class="panel-header"><h3>Low Stock Items</h3><button class="link-btn" data-open="inventory">Manage</button></div>
               <div id="lowStockList" class="stock-list"></div>
+            </section>
+          </div>
+
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-header"><h3>Sales Trend</h3><small class="muted">Last 7 days</small></div>
+              <div id="dashTrendChart" class="chart-holder"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header"><h3>Top Products</h3><small class="muted">By revenue, last 7 days</small></div>
+              <div id="dashTopProducts" class="rank-list"></div>
             </section>
           </div>
         </div>
@@ -122,10 +137,28 @@
             <article class="stat-card"><div><p>Digital Sales</p><h3 id="digitalSales">₱0.00</h3></div><b class="orange">D</b></article>
           </div>
 
+          <div class="grid-3">
+            <section class="panel">
+              <div class="panel-header"><h3>Sales Trend</h3><small class="muted">Last 7 days</small></div>
+              <div id="trendChart" class="chart-holder"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-header"><h3>Payment Mix</h3><small class="muted">All time</small></div>
+              <div id="paymentDonut" class="chart-holder donut-holder"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-header"><h3>Top Products</h3><small class="muted">By revenue</small></div>
+              <div id="topProductsChart" class="rank-list"></div>
+            </section>
+          </div>
+
           <section class="panel">
             <div class="panel-header responsive">
               <div><h3>Sales Transactions</h3><p>Review completed receipts.</p></div>
-              <button class="secondary-btn" id="exportSalesBtn">Export CSV</button>
+              <div class="header-actions">
+                <button class="primary-btn" id="newSaleBtn">+ New Sale</button>
+                <button class="secondary-btn" id="exportSalesBtn">Export CSV</button>
+              </div>
             </div>
 
             <div class="toolbar">
@@ -140,7 +173,7 @@
 
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Receipt</th><th>Date</th><th>Items</th><th>Payment</th><th>Total</th></tr></thead>
+                <thead><tr><th>Receipt</th><th>Date</th><th>Items</th><th>Payment</th><th>Total</th><th></th></tr></thead>
                 <tbody id="salesTable"></tbody>
               </table>
             </div>
@@ -173,6 +206,7 @@
     </main>
   </div>
 
+  <!-- Add / Edit Product Modal -->
   <div class="modal hidden" id="productModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -192,6 +226,59 @@
           <button class="primary-btn" type="submit">Save Product</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- New Sale Modal -->
+  <div class="modal hidden" id="saleModal">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <h3>New Sale</h3>
+        <button id="closeSaleModalBtn">×</button>
+      </div>
+      <div class="sale-body">
+        <div class="sale-pick">
+          <input id="salePickSearch" placeholder="Search product to add..." />
+          <div id="salePickList" class="pick-list"></div>
+        </div>
+        <div class="sale-cart">
+          <div class="table-wrap cart-wrap">
+            <table>
+              <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Subtotal</th><th></th></tr></thead>
+              <tbody id="cartTable"></tbody>
+            </table>
+          </div>
+          <div class="cart-footer">
+            <label class="payment-select">Payment Method
+              <select id="salePaymentMethod">
+                <option value="Cash">Cash</option>
+                <option value="GCash">GCash</option>
+                <option value="Card">Card</option>
+              </select>
+            </label>
+            <div class="cart-total">Total <b id="cartTotal">₱0.00</b></div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="secondary-btn" id="cancelSaleBtn">Cancel</button>
+            <button type="button" class="primary-btn" id="completeSaleBtn">Complete Sale</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div class="modal hidden" id="receiptModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Receipt</h3>
+        <button id="closeReceiptModalBtn">×</button>
+      </div>
+      <div class="receipt-print" id="receiptContent"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="closeReceiptBtn">Close</button>
+        <button type="button" class="primary-btn" id="printReceiptBtn">Print</button>
+      </div>
     </div>
   </div>
 
