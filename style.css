@@ -80,6 +80,7 @@ input,select{font-family:inherit}
 .panel-header.responsive{align-items:center}
 .panel-header h3{font-size:15px}
 .panel-header p{font-size:12px;color:var(--muted);margin-top:2px}
+.panel-header p.filter-active{color:var(--warning-text);font-weight:700}
 .muted{color:var(--muted);font-size:12px}
 .link-btn{color:var(--accent);font-weight:700;font-size:12.5px}
 .header-actions{display:flex;gap:10px}
@@ -105,6 +106,9 @@ td b{font-family:var(--font-num)}
 .toolbar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .toolbar input,.toolbar select{padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:13.5px;background:var(--bg)}
 .toolbar input{flex:1;min-width:180px}
+.toolbar.compact{margin-bottom:14px}
+.toolbar.compact input,.toolbar.compact select{padding:8px 10px;font-size:12.5px}
+.toolbar.compact select{min-width:130px}
 
 /* Buttons */
 .primary-btn{background:var(--accent);color:#1a1200;font-weight:700;font-size:13.5px;padding:10px 16px;border-radius:9px;transition:filter .15s}

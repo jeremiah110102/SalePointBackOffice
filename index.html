@@ -56,6 +56,21 @@
           <div class="grid-2">
             <section class="panel">
               <div class="panel-header"><h3>Recent Transactions</h3><button class="link-btn" data-open="sales">View all</button></div>
+              <div class="toolbar compact">
+                <input id="dashSalesSearch" placeholder="Search receipt..." />
+                <select id="dashPaymentFilter">
+                  <option value="all">All payments</option>
+                  <option value="Cash">Cash</option>
+                  <option value="GCash">GCash</option>
+                  <option value="Card">Card</option>
+                </select>
+                <select id="dashPeriodFilter">
+                  <option value="all">All time</option>
+                  <option value="today">Today</option>
+                  <option value="7days">Last 7 days</option>
+                  <option value="30days">Last 30 days</option>
+                </select>
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead><tr><th>Receipt</th><th>Date</th><th>Payment</th><th>Total</th><th></th></tr></thead>
@@ -72,27 +87,44 @@
 
           <div class="grid-2">
             <section class="panel">
-              <div class="panel-header"><h3>Sales Trend</h3><small class="muted">Last 7 days</small></div>
+              <div class="panel-header"><h3>Sales Trend</h3><small class="muted" id="dashTrendScope">Last 7 days</small></div>
               <div id="dashTrendChart" class="chart-holder"></div>
             </section>
 
             <section class="panel">
-              <div class="panel-header"><h3>Top Products</h3><small class="muted">By revenue, last 7 days</small></div>
+              <div class="panel-header"><h3>Top Products</h3><small class="muted" id="dashTopScope">By revenue, matches filter above</small></div>
               <div id="dashTopProducts" class="rank-list"></div>
             </section>
           </div>
+
+          <section class="panel">
+            <div class="panel-header responsive">
+              <div><h3>All Products</h3><p>Full catalog at a glance.</p></div>
+              <button class="link-btn" data-open="products">Manage</button>
+            </div>
+            <div class="toolbar compact">
+              <input id="dashProductSearch" placeholder="Search all products..." />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th></tr></thead>
+                <tbody id="dashProductsTable"></tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
         <div class="page" id="productsPage">
           <section class="panel">
             <div class="panel-header responsive">
-              <div><h3>Products</h3><p>Manage your product catalog.</p></div>
+              <div><h3>Products</h3><p id="productCountNote">Manage your product catalog.</p></div>
               <button class="primary-btn" id="addProductBtn">+ Add Product</button>
             </div>
 
             <div class="toolbar">
               <input id="productSearch" placeholder="Search product..." />
               <select id="categoryFilter"><option value="all">All categories</option></select>
+              <button class="secondary-btn" id="clearProductFiltersBtn" type="button">Clear filters</button>
             </div>
 
             <div class="table-wrap">

@@ -76,14 +76,28 @@ function openPage(name) {
 /* ---------- Chart helpers (dependency-free inline SVG / DOM) ---------- */
 const CHART_COLORS = ['#e8871e', '#123c4d', '#2e7d5b', '#c24444', '#5b6b8c', '#c98a1d'];
 
-function salesInLastDays(n) {
+function periodCutoff(period) {
+  if (period === 'all' || !period) return null;
   const cutoff = new Date();
   cutoff.setHours(0, 0, 0, 0);
-  cutoff.setDate(cutoff.getDate() - (n - 1));
-  return sales.filter(s => new Date(s.createdAt) >= cutoff);
+  if (period === 'today') return cutoff;
+  if (period === '7days') cutoff.setDate(cutoff.getDate() - 6);
+  if (period === '30days') cutoff.setDate(cutoff.getDate() - 29);
+  return cutoff;
 }
 
-function renderTrendChart(containerId, days = 7) {
+function filterDashboardSales() {
+  const q = ($('dashSalesSearch').value || '').toLowerCase();
+  const payment = $('dashPaymentFilter').value;
+  const cutoff = periodCutoff($('dashPeriodFilter').value);
+  return sales.filter(s =>
+    s.transactionNumber.toLowerCase().includes(q) &&
+    (payment === 'all' || s.paymentMethod === payment) &&
+    (!cutoff || new Date(s.createdAt) >= cutoff)
+  );
+}
+
+function renderTrendChart(containerId, salesArr, days = 7) {
   const el = $(containerId);
   if (!el) return;
   const buckets = [];
@@ -93,7 +107,7 @@ function renderTrendChart(containerId, days = 7) {
     d.setDate(d.getDate() - i);
     buckets.push({ date: d, total: 0 });
   }
-  sales.forEach(s => {
+  salesArr.forEach(s => {
     const sd = new Date(s.createdAt);
     sd.setHours(0, 0, 0, 0);
     const b = buckets.find(b => b.date.getTime() === sd.getTime());
@@ -114,11 +128,11 @@ function renderTrendChart(containerId, days = 7) {
   el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="trend-svg">${bars}</svg>`;
 }
 
-function renderPaymentDonut(containerId) {
+function renderPaymentDonut(containerId, salesArr) {
   const el = $(containerId);
   if (!el) return;
   const byMethod = {};
-  sales.forEach(s => { byMethod[s.paymentMethod] = (byMethod[s.paymentMethod] || 0) + Number(s.totalAmount); });
+  salesArr.forEach(s => { byMethod[s.paymentMethod] = (byMethod[s.paymentMethod] || 0) + Number(s.totalAmount); });
   const entries = Object.entries(byMethod);
   const total = entries.reduce((a, [, v]) => a + v, 0);
   if (!total) { el.innerHTML = '<p class="empty-note">No sales yet.</p>'; return; }
@@ -135,11 +149,11 @@ function renderPaymentDonut(containerId) {
   el.innerHTML = `<div class="donut-flex"><svg viewBox="0 0 160 160" class="donut-svg">${circles}</svg><div class="legend-list">${legend}</div></div>`;
 }
 
-function renderTopProducts(containerId, limit = 5) {
+function renderTopProducts(containerId, salesArr, limit = 5) {
   const el = $(containerId);
   if (!el) return;
   const byProduct = {};
-  sales.forEach(s => (s.items || []).forEach(it => {
+  salesArr.forEach(s => (s.items || []).forEach(it => {
     if (!byProduct[it.itemName]) byProduct[it.itemName] = 0;
     byProduct[it.itemName] += Number(it.qty) * Number(it.price);
   }));
@@ -154,11 +168,17 @@ function renderTopProducts(containerId, limit = 5) {
 }
 
 function renderCharts() {
-  renderTrendChart('dashTrendChart', 7);
-  renderTopProducts('dashTopProducts', 5);
-  renderTrendChart('trendChart', 7);
-  renderPaymentDonut('paymentDonut');
-  renderTopProducts('topProductsChart', 5);
+  const dashFiltered = filterDashboardSales();
+  renderTrendChart('dashTrendChart', dashFiltered, 7);
+  renderTopProducts('dashTopProducts', dashFiltered, 5);
+  const period = $('dashPeriodFilter').value;
+  const periodLabel = { all: 'all-time', today: "today's", '7days': 'last 7 days', '30days': 'last 30 days' }[period];
+  $('dashTrendScope').textContent = 'Last 7 days';
+  $('dashTopScope').textContent = `By revenue, ${periodLabel}`;
+
+  renderTrendChart('trendChart', sales, 7);
+  renderPaymentDonut('paymentDonut', sales);
+  renderTopProducts('topProductsChart', sales, 5);
 }
 
 /* ---------- Page renderers ---------- */
@@ -169,8 +189,17 @@ function dashboard() {
   $('totalProducts').textContent = products.length;
   $('lowStockCount').textContent = low.length;
   $('transactionCount').textContent = sales.length;
-  $('recentTransactions').innerHTML = sales.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5).map(s => `<tr><td>${s.transactionNumber}</td><td>${date(s.createdAt)}</td><td>${s.paymentMethod}</td><td><b>${money(s.totalAmount)}</b></td><td><button class="action-btn" onclick="viewReceipt('${s.transactionNumber}')">View</button></td></tr>`).join('') || '<tr><td colspan="5">No transactions.</td></tr>';
+
+  const filtered = filterDashboardSales();
+  $('recentTransactions').innerHTML = filtered.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 8).map(s => `<tr><td>${s.transactionNumber}</td><td>${date(s.createdAt)}</td><td>${s.paymentMethod}</td><td><b>${money(s.totalAmount)}</b></td><td><button class="action-btn" onclick="viewReceipt('${s.transactionNumber}')">View</button></td></tr>`).join('') || '<tr><td colspan="5">No transactions match this filter.</td></tr>';
+
   $('lowStockList').innerHTML = low.map(p => `<div class="stock-row"><div><b>${p.itemName}</b><br><small>${p.itemCode}</small></div><span class="badge ${status(p)[1]}">${p.currentStock} left</span></div>`).join('') || '<p>No low-stock products.</p>';
+}
+
+function renderDashProducts() {
+  const q = ($('dashProductSearch').value || '').toLowerCase();
+  const rows = products.filter(p => p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q));
+  $('dashProductsTable').innerHTML = rows.map(p => `<tr><td>${p.itemCode}</td><td><b>${p.itemName}</b></td><td>${p.category}</td><td>${money(p.sellingPrice)}</td><td>${p.currentStock}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td></tr>`).join('') || '<tr><td colspan="6">No products found.</td></tr>';
 }
 
 function categories() {
@@ -183,6 +212,11 @@ function renderProducts() {
   categories();
   const q = $('productSearch').value.toLowerCase(), cat = $('categoryFilter').value;
   const rows = products.filter(p => (p.itemName.toLowerCase().includes(q) || p.itemCode.toLowerCase().includes(q)) && (cat === 'all' || p.category === cat));
+  const filtersActive = q.length > 0 || cat !== 'all';
+  $('productCountNote').textContent = filtersActive
+    ? `Showing ${rows.length} of ${products.length} products — filters are active.`
+    : `Showing all ${products.length} products.`;
+  $('productCountNote').classList.toggle('filter-active', filtersActive);
   $('productsTable').innerHTML = rows.map(p => `<tr><td>${p.itemCode}</td><td><b>${p.itemName}</b></td><td>${p.category}</td><td>${money(p.sellingPrice)}</td><td>${p.currentStock}</td><td><span class="badge ${status(p)[1]}">${status(p)[0]}</span></td><td><button class="action-btn" onclick="editProduct('${p.itemCode}')">Edit</button><button class="action-btn delete" onclick="deleteProduct('${p.itemCode}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="7">No products found.</td></tr>';
 }
 
@@ -207,6 +241,7 @@ function renderSales() {
 
 function render() {
   dashboard();
+  renderDashProducts();
   renderProducts();
   renderInventory();
   renderSales();
@@ -360,6 +395,7 @@ $('menuBtn').onclick = () => $('sidebar').classList.toggle('open');
 $('addProductBtn').onclick = () => openModal();
 $('closeModalBtn').onclick = closeModal;
 $('cancelModalBtn').onclick = closeModal;
+$('clearProductFiltersBtn').onclick = () => { $('productSearch').value = ''; $('categoryFilter').value = 'all'; render(); };
 
 $('productForm').onsubmit = e => {
   e.preventDefault();
@@ -371,8 +407,8 @@ $('productForm').onsubmit = e => {
   save(); closeModal(); render(); toast(edit ? 'Product updated' : 'Product added');
 };
 
-['productSearch', 'inventorySearch', 'salesSearch'].forEach(id => $(id).oninput = render);
-['categoryFilter', 'stockFilter', 'paymentFilter'].forEach(id => $(id).onchange = render);
+['productSearch', 'inventorySearch', 'salesSearch', 'dashSalesSearch', 'dashProductSearch'].forEach(id => $(id).oninput = render);
+['categoryFilter', 'stockFilter', 'paymentFilter', 'dashPaymentFilter', 'dashPeriodFilter'].forEach(id => $(id).onchange = render);
 
 $('exportInventoryBtn').onclick = () => csv('salepoint_inventory.csv', [['Code', 'Name', 'Category', 'Stock', 'Alert', 'Price'], ...products.map(p => [p.itemCode, p.itemName, p.category, p.currentStock, p.lowStockAlert, p.sellingPrice])]);
 $('exportSalesBtn').onclick = () => csv('salepoint_sales.csv', [['Receipt', 'Date', 'Payment', 'Items', 'Total'], ...sales.map(s => [s.transactionNumber, s.createdAt, s.paymentMethod, s.totalQuantity, s.totalAmount])]);
